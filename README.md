@@ -45,6 +45,7 @@
 5. 09:25 JY-P03 保留，超历史扭矩的 JY-P04 进入复测。
 6. 09:40 复核员按三类混淆矩阵检查方向错判。
 7. 10:15 修造员按工位清单接收关节并将实修结果回填到下一批底稿。
+8. 收班后对已签发的松铆与紧铆件分层抽检，按各件抽中机会估算各工位错派比例。
 
 ## 快速启动
 
@@ -80,7 +81,19 @@ API 使用 `http://127.0.0.1:19455`，接口定义为 `/openapi.json`。数据�
 | 查业务交接建议 | `GET /api/domain/joint-benches/{run_id}` | 返回项目专用的工位、样本或处置摘要 |
 | 签审 | `POST /api/runs/{run_id}/review` | JSON 包含 `decision`、`samples`、`note` |
 | 下载交接单 | `GET /api/runs/{run_id}/handoff.csv` | 签发后可下载，包含选中样本与交接记录 |
+| 发起抽检 | `POST /api/domain/cross-checks/{run_id}` | JSON 包含 `quota`。签发后按固定名额生成样件，重复提交返回原设计 |
+| 取盲检清单 | `GET /api/domain/cross-checks/{run_id}/samples` | 打乱的样件编号与部位，不暴露原派方向、工位和票占比分组 |
+| 回填复核 | `POST /api/domain/cross-checks/{run_id}/findings` | JSON 包含 `sample_id`、`verdict`、`note`。仅复核员可回填，同件晚到记录覆盖旧结论 |
+| 估算错派率 | `GET /api/domain/cross-checks/{run_id}/estimate` | 按各件抽中机会估算各工位错派率；缺复核结果时给出上下界估计范围 |
 | 查审计 | `GET /api/audit` | 最近 100 条业务变更 |
+
+**收班抽检**
+
+签发交接单后可发起收班抽检。总体是已签发交接件中派往「放松铆钉」「压紧铆钉」的样件，按「工位 × 加权票占比高低」分成若干组。整班名额固定（`quota`，默认 2）：名额足够每组一件时每组至少抽一件；名额不足每组一件时随机挑选分组，每个非空组都有抽中机会。每件记录其一阶抽中概率。
+
+复核员在交卷前只拿到打乱的样件编号与部位，看不到原派方向、工位或票占比分组。直到抽中样件全部回填，抽检概况才公开分组与抽中概率。抽签中断后再次提交同一计算单与名额，沿用已保存的样件；重复提交不会重复发单，名额一经确定不可更改。
+
+估算按每件抽中概率取逆概率权重，逐工位估算总体错派率。尚未回填的抽样件在其误差上取两端：下界视为全部正确、上界视为全部错派，得到估计范围。晚到的复核记录回填后范围收紧，抽中样件全部回填时范围收缩为点估计。
 
 可用 Python 标准库解析登录返回的 JWT：
 
@@ -94,7 +107,7 @@ curl -fsS "$API/api/datasets" -H "Authorization: Bearer $TOKEN"
 
 ## 开发与运行
 
-- `backend/src/business` 实现本项目的输入、算法和业务交接，主要模块为 `algorithm.py`, `benches.py`, `booster.py`, `demo.py`, `measurements.py`, `profile.py`, `routes.py`。
+- `backend/src/business` 实现本项目的输入、算法和业务交接，主要模块为 `algorithm.py`, `benches.py`, `booster.py`, `demo.py`, `inspection.py`, `measurements.py`, `profile.py`, `routes.py`。
 - `backend/src/routes`、`controllers`、`services` 处理 HTTP、数据版本、异步执行、签审、导出和审计。
 - `backend/src/models`、`schemas` 定义持久化和接口数据。角色 `analyst/reviewer/viewer`、任务状态 `queued/running/succeeded/failed`、决定 `approve/hold` 定义在 `backend/src/constants/workflow.py`，被路由、worker、请求模型和数据模型使用。
 - `backend/migrations/bootstrap.py` 初始化数据库表。修改代码后可执行 `docker compose up -d --build --wait` 重新装载。

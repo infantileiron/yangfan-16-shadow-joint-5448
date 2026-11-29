@@ -35,5 +35,24 @@ def review_view(review):
     }
 
 
+def inspection_view(inspection, include_plan=False):
+    item = {
+        "id": inspection.id, "run_id": inspection.run_id, "quota": inspection.quota,
+        "planned": len(inspection.plan["items"]),
+        "author": inspection.author, "created_at": utc(inspection.created_at),
+    }
+    if include_plan:
+        item["plan"] = inspection.plan
+    return item
+
+
+def finding_view(finding):
+    return {
+        "id": finding.id, "run_id": finding.run_id, "sample_id": finding.sample_id,
+        "verdict": finding.verdict, "note": finding.note, "recorder": finding.recorder,
+        "created_at": utc(finding.created_at), "updated_at": utc(finding.updated_at),
+    }
+
+
 def audit_view(event):
     return {"actor": event.actor, "action": event.action, "subject": event.subject, "created_at": utc(event.created_at)}

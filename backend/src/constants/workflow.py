@@ -17,3 +17,11 @@ class Stage(str, Enum):
 class Decision(str, Enum):
     APPROVE = "approve"
     HOLD = "hold"
+
+
+class Verdict(str, Enum):
+    """师傅独立复核后给出的返调结论。"""
+
+    LOOSEN = "放松铆钉"
+    TIGHTEN = "压紧铆钉"
+    KEEP = "保持现状"
