@@ -1,0 +1,44 @@
+{
+  "title": "剪云戏班·皮影关节铆接返调",
+  "subtitle": "根据关节的试摆和手感台读数分流松铆、紧铆与返测。",
+  "team": "剪云皮影戏班工坊，4 名修造员、2 名排练助理，维护巡演角色的活动关节。",
+  "workflow": "排练助理先观察回摆，再送台记录启动扭矩与侧隙，修造员逐件判断是否压紧、放松或保留。",
+  "pain_points": ["单看启动扭矩容易漏掉低回摆且高侧隙的混合状况。", "不同长度的摇臂不宜直接比较施力读数。", "相互冲突的读数缺少独立复测清单，可能造成返调方向错误。"],
+  "upstream": "台架输出启动测力、着力点到轴心距离、侧隙、回摆角，以及历史师傅返调标签。",
+  "downstream": "按放松铆钉、压紧铆钉、保持现状和台架复测四条路线交给修造员。",
+  "labels": {"datasets": "关节试摆记录", "runs": "铆接判别", "results": "返调方向", "handoff": "台架工位清单", "input": "关节批次", "action": "返调路线"},
+  "algorithm": "浅层决策树 AdaBoost（SAMME）",
+  "method": "按测力 × 摇臂力臂换算启动扭矩。训练 60 棵深度最多为两层的树，由 SAMME 加重错判关节的权重。取权重归一后的最高类别票占比；票占比低于门槛、出现同票或特征越出训练范围时改派台架复测。独立留出报告三类混淆矩阵和宏平均 F1，票占比不当作校准概率。",
+  "seed_name": "剪云_皮影关节试摆_2026-11-25.csv",
+  "scenario": ["08:30 台架助理交出剪云_皮影关节试摆_2026-11-25.csv。", "08:45 对照 144 条历史训练、36 条独立留出与 8 条待调关节。", "09:00 以 0.55 加权票占比作为直接返调门槛。", "09:20 JY-P01 进入放松工位，JY-P02 进入压紧工位。", "09:25 JY-P03 保留，超历史扭矩的 JY-P04 进入复测。", "09:40 复核员按三类混淆矩阵检查方向错判。", "10:15 修造员按工位清单接收关节并将实修结果回填到下一批底稿。"],
+  "columns": [
+    {"key": "sample_id", "label": "关节样件", "type": "text"},
+    {"key": "split", "label": "样件分组", "type": "text", "choices": ["训练", "留出", "待调"]},
+    {"key": "figure", "label": "角色与关节部位", "type": "text"},
+    {"key": "force_cn", "label": "启动测力 厘牛", "type": "number", "min": 1, "max": 900},
+    {"key": "lever_mm", "label": "测力臂 毫米", "type": "number", "min": 5, "max": 150},
+    {"key": "play_mm", "label": "侧隙 毫米", "type": "number", "min": 0, "max": 3},
+    {"key": "return_deg", "label": "回摆角 度", "type": "number", "min": 0, "max": 80},
+    {"key": "target", "label": "师傅复核结论", "type": "text", "optional": true, "choices": ["放松铆钉", "压紧铆钉", "保持现状"]}
+  ],
+  "parameter": {"key": "min_vote", "label": "直派工位最低票占比", "default": 0.55, "min": 0.35, "max": 0.95, "step": 0.01, "description": "最高类别加权票占比低于此值时改派台架复测。"},
+  "result_columns": [
+    {"key": "sample_id", "label": "关节样件"},
+    {"key": "figure", "label": "角色与关节部位"},
+    {"key": "torque_n_mm", "label": "启动扭矩 牛毫米"},
+    {"key": "prediction", "label": "模型方向"},
+    {"key": "confidence_pct", "label": "最高加权票占比 %"},
+    {"key": "decision", "label": "台架工位"},
+    {"key": "reason", "label": "派单理由"}
+  ],
+  "chart": {"key": "confidence_pct", "label": "各待调关节最高加权票占比（%）"},
+  "verification": {
+    "path": "/api/domain/joint-benches/{run_id}",
+    "assertions": [
+      {"sample_id": "JY-P01", "key": "decision", "value": "放松铆钉"},
+      {"sample_id": "JY-P02", "key": "decision", "value": "压紧铆钉"},
+      {"sample_id": "JY-P03", "key": "decision", "value": "保持现状"},
+      {"sample_id": "JY-P04", "key": "decision", "value": "台架复测"}
+    ]
+  }
+}
